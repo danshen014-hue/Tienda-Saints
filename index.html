@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101828">
+    <title>ElectroPOS | Gestión de ventas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#" onclick="return false">
+            <span class="brand-icon"><i class="fa-solid fa-bolt"></i></span>
+            <span>Electro<span class="brand-light">POS</span><small>GESTIÓN COMERCIAL</small></span>
+        </a>
+        <div class="nav-caption">MENÚ PRINCIPAL</div>
+        <nav class="main-nav" aria-label="Navegación principal">
+            <button class="nav-btn active" data-view="pos"><i class="fa-solid fa-cash-register"></i><span>Punto de venta</span><kbd>F1</kbd></button>
+            <button class="nav-btn" data-view="inventario"><i class="fa-solid fa-boxes-stacked"></i><span>Inventario</span></button>
+            <button class="nav-btn" data-view="clientes"><i class="fa-solid fa-users"></i><span>Clientes y cuentas</span></button>
+            <button class="nav-btn" data-view="wifi"><i class="fa-solid fa-wifi"></i><span>Suscripciones WiFi</span></button>
+            <button class="nav-btn" data-view="servicios"><i class="fa-solid fa-file-signature"></i><span>Servicios y cotizaciones</span></button>
+            <button class="nav-btn" data-view="caja"><i class="fa-solid fa-vault"></i><span>Control de caja</span></button>
+            <button class="nav-btn" data-view="reportes"><i class="fa-solid fa-chart-pie"></i><span>Reportes</span></button>
+        </nav>
+        <div class="sidebar-bottom">
+            <div class="local-status"><span class="status-dot"></span><span><strong>Terminal activa</strong><small>Datos guardados en este equipo</small></span></div>
+            <div class="user-card"><div class="avatar">EP</div><span><strong>Administrador</strong><small>Caja principal</small></span><i class="fa-solid fa-ellipsis"></i></div>
+        </div>
+    </aside>
+
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="Abrir menú"><i class="fa-solid fa-bars"></i></button>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div><p class="eyebrow">ELECTROPOS <span>/</span> OPERACIONES</p><h1 id="page-title">Punto de venta</h1></div>
+            <div class="topbar-right"><div class="date-block"><i class="fa-regular fa-calendar"></i><span id="current-date"></span></div><span class="online-badge"><span></span> Sistema listo</span></div>
+        </header>
+
+        <section id="view-pos" class="view active">
+            <div class="overview-grid">
+                <article class="overview-card"><span class="overview-icon blue"><i class="fa-solid fa-box"></i></span><div><small>Productos registrados</small><strong id="kpi-products">0</strong></div><span class="overview-note">En inventario</span></article>
+                <article class="overview-card"><span class="overview-icon amber"><i class="fa-solid fa-triangle-exclamation"></i></span><div><small>Stock por reponer</small><strong id="kpi-low-stock">0</strong></div><span class="overview-note">Bajo el mínimo</span></article>
+                <article class="overview-card accent-card"><span class="overview-icon amber"><i class="fa-solid fa-wifi"></i></span><div><small>WiFi para suspender</small><strong id="kpi-wifi-cut">0</strong></div><span class="overview-note">1 mes vencido o más</span></article>
+            </div>
+
+            <div class="pos-grid">
+                <div class="panel-left">
+                    <section class="card customer-card">
+                        <div class="section-heading"><span class="heading-icon"><i class="fa-solid fa-user"></i></span><div><h2>Datos de la venta</h2><p>Cliente y forma de pago</p></div></div>
+                        <label class="field-label" for="cliente-nombre">Cliente <span>OPCIONAL</span></label>
+                        <input type="text" id="cliente-nombre" list="clientes-opciones" placeholder="Nombre del cliente">
+                        <datalist id="clientes-opciones"></datalist>
+                        <label class="field-label" for="cliente-whatsapp">WhatsApp</label>
+                        <input type="tel" id="cliente-whatsapp" placeholder="Ej. 59177777777">
+                        <label class="field-label" for="metodo-pago">Método de pago</label>
+                        <select id="metodo-pago" onchange="toggleMixto()">
+                            <option value="efectivo">Efectivo</option><option value="qr">QR</option><option value="mixto">Mixto · efectivo + QR</option>
+                        </select>
+                        <div id="cash-received-fields" class="cash-received-fields">
+                            <label class="field-label" for="cash-received">Efectivo recibido <span>OPCIONAL</span></label>
+                            <input type="number" id="cash-received" min="0" step="0.01" placeholder="Deja vacío si es exacto">
+                            <p id="cash-change" class="change-line">Ingresa el efectivo para calcular el cambio.</p>
+                        </div>
+                        <div id="mixto-fields" class="split-payment" hidden>
+                            <label><span>Efectivo (Bs.)</span><input type="number" id="monto-efectivo" min="0" step="0.01" placeholder="0.00"></label>
+                            <label><span>QR (Bs.)</span><input type="number" id="monto-qr" min="0" step="0.01" placeholder="0.00"></label>
+                        </div>
+                    </section>
+
+                    <section class="card scan-card">
+                        <div class="section-heading"><span class="heading-icon scan-icon"><i class="fa-solid fa-barcode"></i></span><div><h2>Venta rápida</h2><p>Escanea, busca o selecciona</p></div></div>
+                        <label class="scanner-field"><i class="fa-solid fa-barcode"></i><input id="barcode-input" type="text" placeholder="Escanea el código de barras" autocomplete="off" autofocus><kbd>ENTER</kbd></label>
+                        <p id="mensaje-scan" class="mensaje" aria-live="polite"></p>
+                        <div class="search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="producto-busqueda" placeholder="Buscar por nombre o código"><div id="busqueda-resultados" class="search-results"></div></div>
+                    </section>
+
+                    <section class="card services-card">
+                        <div class="section-heading compact"><span class="heading-icon service-icon"><i class="fa-solid fa-screwdriver-wrench"></i></span><div><h2>Servicios rápidos</h2><p>Precio editable antes de agregar</p></div></div>
+                        <div class="services-list">
+                            <div class="service-item"><span><i class="fa-solid fa-plug"></i> Instalación</span><label>Bs. <input type="number" id="precio-instalacion" value="250" min="0.01" step="0.01"></label><button aria-label="Agregar instalación" onclick="agregarServicio('INSTALACION','Instalación Eléctrica',document.getElementById('precio-instalacion').value)"><i class="fa-solid fa-plus"></i></button></div>
+                            <div class="service-item"><span><i class="fa-solid fa-screwdriver-wrench"></i> Mantenimiento</span><label>Bs. <input type="number" id="precio-mantenimiento" value="150" min="0.01" step="0.01"></label><button aria-label="Agregar mantenimiento" onclick="agregarServicio('MANTENIMIENTO','Mantenimiento',document.getElementById('precio-mantenimiento').value)"><i class="fa-solid fa-plus"></i></button></div>
+                            <div class="service-item"><span><i class="fa-solid fa-wifi"></i> WiFi mensual</span><label>Bs. <input type="number" id="precio-wifi" value="100" min="0.01" step="0.01"></label><button aria-label="Agregar WiFi" onclick="agregarServicio('WIFI','WiFi Mensual',document.getElementById('precio-wifi').value)"><i class="fa-solid fa-plus"></i></button></div>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="card cart-panel">
+                    <div class="cart-header"><div class="section-heading"><span class="heading-icon cart-icon"><i class="fa-solid fa-basket-shopping"></i></span><div><h2>Carrito de venta</h2><p>Revisa los productos antes de cobrar</p></div></div><span class="cart-count"><span id="cart-count">0</span> artículos</span></div>
+                    <div class="table-wrap cart-table-wrap">
+                        <table class="cart-table"><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead><tbody id="cart-body"></tbody></table>
+                        <div id="empty-cart-msg" class="empty-cart"><span><i class="fa-solid fa-cart-shopping"></i></span><strong>Tu carrito está vacío</strong><p>Escanea un producto o usa la búsqueda para comenzar.</p></div>
+                    </div>
+                    <div id="adelanto-fields" class="advance-box" hidden>
+                        <div><strong>Pago de servicio</strong><small>Registra un adelanto o monto parcial</small></div>
+                        <select id="tipo-pago-servicio" onchange="toggleAdelanto()"><option value="completo">Pago completo</option><option value="adelanto">Adelanto / pago parcial</option><option value="exacto">Monto recibido</option></select>
+                        <input type="number" id="monto-pago-servicio" min="0.01" step="0.01" placeholder="Monto recibido (Bs.)" hidden>
+                        <p id="saldo-pendiente"></p>
+                    </div>
+                    <div class="checkout-box">
+                        <div class="subtotal-line"><span>Subtotal</span><span>Bs. <span id="total-display">0.00</span></span></div>
+                        <div class="total-line"><span>Total a cobrar</span><strong>Bs. <span id="total-display-copy">0.00</span></strong></div>
+                        <div class="checkout-actions"><button class="btn-secondary" onclick="imprimirRecibo('rollo')"><i class="fa-solid fa-receipt"></i> Previsualizar</button><button class="btn-primary checkout-button" onclick="finalizarVenta()"><i class="fa-solid fa-lock"></i> Cobrar venta</button></div>
+                        <p class="secure-note"><i class="fa-solid fa-circle-check"></i> El stock se valida antes de confirmar el cobro</p>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <section id="view-inventario" class="view">
+            <div class="page-card card">
+                <div class="page-card-header"><div><p class="eyebrow">CATÁLOGO Y EXISTENCIAS</p><h2>Inventario</h2><p class="muted">Administra existencias, costos, precios y etiquetas escaneables.</p></div><button class="btn-primary" onclick="abrirModalProducto()"><i class="fa-solid fa-plus"></i> Nuevo producto</button></div>
+                <div class="inventory-toolbar"><div class="inventory-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="inventario-busqueda" placeholder="Buscar producto o código"></div><span id="inventory-count" class="muted"></span></div>
+                <div id="alertas-stock"></div>
+                <div id="inventory-import-note" class="import-note"></div>
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Código escaneable</th><th>Producto</th><th>Costo compra</th><th>Precio venta</th><th>Margen bruto</th><th>Existencia</th><th>Acciones</th></tr></thead><tbody id="inventory-body"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="view-clientes" class="view">
+            <div class="page-card card"><div class="page-card-header"><div><p class="eyebrow">CONTACTOS Y SALDOS</p><h2>Clientes y cuentas por cobrar</h2><p class="muted">Registra clientes y administra pagos pendientes de productos y servicios.</p></div><button class="btn-primary" onclick="abrirModalContacto()"><i class="fa-solid fa-user-plus"></i> Nuevo cliente</button></div>
+                <div class="inventory-toolbar"><div class="inventory-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="cliente-busqueda" placeholder="Buscar cliente o WhatsApp"></div><span id="contact-count" class="muted"></span></div>
+                <h3 class="subsection-title">Directorio de clientes</h3>
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Saldo abierto</th><th>Acciones</th></tr></thead><tbody id="clientes-body"></tbody></table></div>
+                <h3 class="subsection-title">Cuentas por cobrar</h3>
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Cliente / concepto</th><th>Vencimiento</th><th>Saldo pendiente</th><th>Acciones</th></tr></thead><tbody id="accounts-body"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="view-wifi" class="view">
+            <div class="page-card card"><div class="page-card-header"><div><p class="eyebrow">SERVICIOS RECURRENTES</p><h2>Suscripciones WiFi</h2><p class="muted">Vencimientos, cuentas pendientes y alertas de suspensión.</p></div><button class="btn-primary" onclick="abrirModalSuscripcion()"><i class="fa-solid fa-plus"></i> Nueva suscripción</button></div>
+                <div class="inventory-toolbar"><div class="inventory-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="wifi-busqueda" placeholder="Buscar cliente o WhatsApp"></div><span id="wifi-count" class="muted"></span></div>
+                <div id="wifi-alerts"></div>
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Cliente</th><th>Cuota</th><th>Próximo vencimiento</th><th>Meses pendientes</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="wifi-body"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="view-servicios" class="view">
+            <div class="page-card card"><div class="page-card-header"><div><p class="eyebrow">INSTALACIONES Y PROYECTOS</p><h2>Servicios y cotizaciones</h2><p class="muted">Vincula materiales, mano de obra, adelantos y saldos a cada cliente.</p></div><button class="btn-primary" onclick="abrirModalContrato()"><i class="fa-solid fa-file-circle-plus"></i> Nueva cotización</button></div>
+                <div class="inventory-toolbar"><div class="inventory-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="servicio-busqueda" placeholder="Buscar cliente o tipo de servicio"></div><span id="contract-count" class="muted"></span></div>
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Cliente / servicio</th><th>Materiales</th><th>Total cotizado</th><th>Adelanto</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="services-body"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="view-caja" class="view">
+            <div class="page-card card"><div class="page-card-header"><div><p class="eyebrow">MOVIMIENTOS REGISTRADOS</p><h2>Control de caja</h2><p class="muted">Resumen de ingresos y egresos guardados en este equipo.</p></div><div class="page-actions"><button class="btn-secondary" onclick="registrarEgreso()"><i class="fa-solid fa-arrow-up"></i> Registrar egreso</button><button class="btn-primary" onclick="imprimirArqueo()"><i class="fa-solid fa-print"></i> Imprimir cierre</button></div></div>
+                <div class="caja-summary"><div class="summary-item"><span>Ingresos</span><strong>Bs. <span id="caja-ingresos">0.00</span></strong></div><div class="summary-item"><span>Egresos</span><strong class="text-danger">Bs. <span id="caja-egresos">0.00</span></strong></div><div class="summary-item highlight"><span>Saldo neto</span><strong>Bs. <span id="caja-saldo">0.00</span></strong></div></div>
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Hora</th><th>Concepto</th><th>Tipo</th><th>Monto</th></tr></thead><tbody id="caja-body"></tbody></table></div>
+            </div>
+        </section>
+
+        <section id="view-reportes" class="view">
+            <div class="page-card card"><div class="page-card-header"><div><p class="eyebrow">RESUMEN FINANCIERO</p><h2>Reportes</h2><p class="muted">Balance de los movimientos registrados en esta terminal.</p></div><div class="page-actions"><button class="btn-secondary" onclick="imprimirReporte('rollo')">Rollo</button><button class="btn-primary" onclick="imprimirReporte('carta')">Carta</button></div></div><div id="reporte-content"></div></div>
+        </section>
+    </main>
+
+    <dialog id="product-modal" class="modal">
+        <form id="product-form" class="modal-content">
+            <div class="modal-header"><div><p class="eyebrow">CATÁLOGO</p><h2 id="product-modal-title">Nuevo producto</h2></div><button type="button" class="icon-btn" onclick="cerrarModal('product-modal')" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
+            <label class="field-label" for="product-name">Nombre del producto</label><input id="product-name" required maxlength="100" placeholder="Ej. Lámpara LED 12W">
+            <label class="field-label" for="product-code">Código para escáner</label><div class="code-field"><input id="product-code" required maxlength="40"><button type="button" id="generate-code-btn" class="btn-secondary small">Generar código</button></div>
+            <p class="form-hint">Código interno único listo para imprimir en Code 128 o QR.</p>
+            <label class="field-label" for="product-cost">Costo de compra (Bs.) <span>OPCIONAL</span></label><input id="product-cost" type="number" min="0" step="0.01" placeholder="Sin dato">
+            <div class="form-grid"><div><label class="field-label" for="product-price">Precio de venta (Bs.)</label><input id="product-price" type="number" required min="0" step="0.01" placeholder="0.00"></div><div><label class="field-label" for="product-stock">Stock inicial</label><input id="product-stock" type="number" required min="0" step="1" value="0"></div></div>
+            <label class="field-label" for="product-min-stock">Avisarme cuando queden</label><input id="product-min-stock" type="number" required min="0" step="1" value="10">
+            <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cerrarModal('product-modal')">Cancelar</button><button type="submit" class="btn-primary"><i class="fa-solid fa-check"></i> Guardar producto</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="contact-modal" class="modal">
+        <form id="contact-form" class="modal-content">
+            <div class="modal-header"><div><p class="eyebrow">DIRECTORIO</p><h2>Registrar cliente</h2></div><button type="button" class="icon-btn" onclick="cerrarModal('contact-modal')" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
+            <label class="field-label" for="contact-name">Nombre o razón social</label><input id="contact-name" required maxlength="120" placeholder="Nombre del cliente">
+            <label class="field-label" for="contact-phone">WhatsApp con código de país</label><input id="contact-phone" type="tel" placeholder="Ej. 59177777777">
+            <label class="field-label" for="contact-notes">Dirección / notas <span>OPCIONAL</span></label><textarea id="contact-notes" rows="3" maxlength="300" placeholder="Dirección de instalación u otra referencia"></textarea>
+            <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cerrarModal('contact-modal')">Cancelar</button><button type="submit" class="btn-primary"><i class="fa-solid fa-check"></i> Guardar cliente</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="subscription-modal" class="modal">
+        <form id="subscription-form" class="modal-content">
+            <div class="modal-header"><div><p class="eyebrow">SERVICIO RECURRENTE</p><h2>Nueva suscripción WiFi</h2></div><button type="button" class="icon-btn" onclick="cerrarModal('subscription-modal')" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
+            <label class="field-label" for="subscription-contact-search">Buscar cliente</label><input id="subscription-contact-search" type="search" placeholder="Escribe nombre o WhatsApp">
+            <label class="field-label" for="subscription-contact">Vincular cliente</label><div class="select-with-action"><select id="subscription-contact" required></select><button type="button" class="btn-secondary small" onclick="abrirModalContacto('subscription')"><i class="fa-solid fa-user-plus"></i> Nuevo</button></div>
+            <label class="field-label" for="subscription-fee">Cuota mensual (Bs.)</label><input id="subscription-fee" type="number" required min="0.01" step="0.01" value="100">
+            <label class="field-label" for="subscription-due">Próximo vencimiento</label><input id="subscription-due" type="date" required>
+            <p class="form-hint">El sistema genera la cuenta al vencer y marca “Cortar servicio” cuando lleva un mes completo vencida.</p>
+            <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cerrarModal('subscription-modal')">Cancelar</button><button type="submit" class="btn-primary"><i class="fa-solid fa-check"></i> Crear suscripción</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="contract-modal" class="modal contract-modal">
+        <form id="contract-form" class="modal-content">
+            <div class="modal-header"><div><p class="eyebrow">NUEVO PROYECTO</p><h2>Cotizar servicio</h2></div><button type="button" class="icon-btn" onclick="cerrarModal('contract-modal')" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
+            <label class="field-label" for="contract-contact">Cliente</label><div class="select-with-action"><select id="contract-contact" required></select><button type="button" class="btn-secondary small" onclick="abrirModalContacto('contract')"><i class="fa-solid fa-user-plus"></i> Nuevo</button></div>
+            <div class="form-grid"><div><label class="field-label" for="contract-type">Tipo de servicio</label><select id="contract-type"><option>Instalación eléctrica</option><option>Conexiones eléctricas</option><option>Sistema de cámaras</option><option>Mantenimiento</option><option>Otro</option></select></div><div><label class="field-label" for="contract-title">Nombre del proyecto</label><input id="contract-title" required maxlength="120" placeholder="Ej. Instalación de cámaras"></div></div>
+            <label class="field-label">Materiales / productos</label><div class="material-picker"><select id="contract-product"></select><input id="contract-quantity" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button type="button" class="btn-secondary small" onclick="agregarMaterialContrato()"><i class="fa-solid fa-plus"></i> Añadir</button></div>
+            <div id="contract-items" class="contract-items"><p class="muted">Aún no agregas materiales.</p></div>
+            <div class="form-grid"><div><label class="field-label" for="contract-labor">Mano de obra (Bs.)</label><input id="contract-labor" type="number" min="0" step="0.01" value="0"></div><div><label class="field-label" for="contract-advance">Adelanto recibido (Bs.)</label><input id="contract-advance" type="number" min="0" step="0.01" value="0"></div></div>
+            <div class="quote-totals"><span>Total cotizado <strong>Bs. <span id="contract-total">0.00</span></strong></span><span>Saldo por cobrar <strong>Bs. <span id="contract-balance">0.00</span></strong></span></div>
+            <p class="form-hint">Cotizar no descuenta stock. Al aprobar el trabajo se validan y descuentan los materiales disponibles.</p>
+            <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cerrarModal('contract-modal')">Cancelar</button><button type="submit" class="btn-primary"><i class="fa-solid fa-file-signature"></i> Guardar cotización</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="label-modal" class="modal">
+        <form id="label-form" class="modal-content">
+            <div class="modal-header"><div><p class="eyebrow">IMPRESIÓN DE ETIQUETAS</p><h2>Generar códigos</h2></div><button type="button" class="icon-btn" onclick="cerrarModal('label-modal')" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="label-product"><span class="heading-icon"><i class="fa-solid fa-box"></i></span><span><strong id="label-product-name"></strong><small id="label-product-code"></small></span></div>
+            <label class="field-label" for="label-type">Tipo de código</label><select id="label-type"><option value="barcode">Código de barras · Code 128</option><option value="qr">Código QR</option></select>
+            <p id="label-type-help" class="form-hint">Código de barras Code 128: ideal para lectores de caja.</p>
+            <label class="field-label" for="label-quantity">Cantidad de etiquetas</label><input id="label-quantity" type="number" min="1" step="1" required>
+            <p class="form-hint">Se propone una etiqueta por unidad en existencia. Puedes cambiar la cantidad antes de imprimir.</p>
+            <div class="modal-actions"><button type="button" class="btn-secondary" onclick="cerrarModal('label-modal')">Cancelar</button><button type="submit" class="btn-primary"><i class="fa-solid fa-print"></i> Preparar impresión</button></div>
+        </form>
+    </dialog>
+
+    <div id="print-area" class="print-only"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="inventory-seed.js"></script>
+    <script src="app.js"></script>
+    <script src="print.js"></script>
+</body>
+</html>
