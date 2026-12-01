@@ -132,6 +132,108 @@ function escaparHTML(valor) {
     })[caracter]);
 }
 
+function normalizarBusqueda(valor) {
+    return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+}
+
+function crearBuscadorSeleccion({ inputId, resultsId, opciones, onSelect = () => {}, onInput, onEnterWithoutSelection, clearOnSelect }) {
+    const input = document.getElementById(inputId);
+    const results = document.getElementById(resultsId);
+    let coincidencias = [];
+    let activo = -1;
+
+    function cerrar() {
+        results.classList.remove('visible');
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        activo = -1;
+    }
+
+    function seleccionar(indice) {
+        const opcion = coincidencias[indice];
+        if (!opcion) return;
+        input.value = opcion.nombre;
+        if (opcion.valor != null) input.dataset.selectedId = opcion.valor;
+        if (opcion.valorSeleccionado != null) input.dataset.selectedValue = opcion.valorSeleccionado;
+        cerrar();
+        onSelect(opcion);
+        if (clearOnSelect) {
+            input.value = '';
+            delete input.dataset.selectedId;
+            delete input.dataset.selectedValue;
+        }
+    }
+
+    function renderizar() {
+        const consulta = normalizarBusqueda(input.value.trim());
+        coincidencias = opciones().filter(opcion => {
+            const texto = normalizarBusqueda(opcion.busqueda || `${opcion.nombre} ${opcion.detalle || ''}`);
+            return !consulta || texto.includes(consulta);
+        }).slice(0, 8);
+        activo = -1;
+        input.removeAttribute('aria-activedescendant');
+        results.innerHTML = coincidencias.length
+            ? coincidencias.map((opcion, indice) => `
+                <button type="button" class="search-result" id="${resultsId}-option-${indice}" role="option" aria-selected="false" data-option-index="${indice}">
+                    <span><strong>${escaparHTML(opcion.nombre)}</strong><small>${escaparHTML(opcion.detalle || '')}</small></span>
+                    ${opcion.extra ? `<b>${escaparHTML(opcion.extra)}</b>` : ''}
+                </button>`).join('')
+            : '<p class="search-empty">No se encontraron coincidencias.</p>';
+        results.classList.add('visible');
+        input.setAttribute('aria-expanded', 'true');
+    }
+
+    function activar(indice) {
+        const botones = results.querySelectorAll('[data-option-index]');
+        if (!botones.length) return;
+        activo = (indice + botones.length) % botones.length;
+        botones.forEach((boton, index) => {
+            boton.classList.toggle('active', index === activo);
+            boton.setAttribute('aria-selected', index === activo ? 'true' : 'false');
+        });
+        input.setAttribute('aria-activedescendant', `${resultsId}-option-${activo}`);
+    }
+
+    input.addEventListener('input', () => {
+        if (input.dataset.selectedId || input.dataset.selectedValue) {
+            if (onInput) onInput();
+        }
+        delete input.dataset.selectedId;
+        delete input.dataset.selectedValue;
+        renderizar();
+    });
+    input.addEventListener('focus', renderizar);
+    input.addEventListener('keydown', evento => {
+        if (evento.key === 'ArrowDown' && results.classList.contains('visible')) {
+            evento.preventDefault();
+            activar(activo + 1);
+        } else if (evento.key === 'ArrowUp' && results.classList.contains('visible')) {
+            evento.preventDefault();
+            activar(activo < 0 ? coincidencias.length - 1 : activo - 1);
+        } else if (evento.key === 'Enter') {
+            if (activo >= 0) {
+                evento.preventDefault();
+                seleccionar(activo);
+            } else if (coincidencias.length === 1) {
+                evento.preventDefault();
+                seleccionar(0);
+            } else if (onEnterWithoutSelection && onEnterWithoutSelection(input.value.trim())) {
+                evento.preventDefault();
+            }
+        } else if (evento.key === 'Escape') {
+            cerrar();
+        }
+    });
+    results.addEventListener('mousedown', evento => {
+        if (evento.target.closest('[data-option-index]')) evento.preventDefault();
+    });
+    results.addEventListener('click', evento => {
+        const boton = evento.target.closest('[data-option-index]');
+        if (boton) seleccionar(Number(boton.dataset.optionIndex));
+    });
+    input.addEventListener('blur', () => window.setTimeout(cerrar, 120));
+}
+
 function formatoBs(monto) {
     return `Bs. ${Number(monto || 0).toFixed(2)}`;
 }
@@ -206,37 +308,13 @@ barcodeInput.addEventListener('keydown', evento => {
     procesarCodigoEscaneado(codigo);
 });
 
-function buscarProductos() {
-    const consulta = document.getElementById('producto-busqueda').value.trim().toLocaleLowerCase();
-    const resultados = document.getElementById('busqueda-resultados');
-    if (!consulta) {
-        resultados.innerHTML = '';
-        resultados.classList.remove('visible');
-        return;
-    }
-    const coincidencias = inventario.filter(producto =>
-        producto.nombre.toLocaleLowerCase().includes(consulta) || producto.codigo.includes(consulta)
-    ).slice(0, 8);
-    resultados.innerHTML = coincidencias.length
-        ? coincidencias.map(producto => `
-            <button type="button" class="search-result" data-add-code="${escaparHTML(producto.codigo)}">
-                <span><strong>${escaparHTML(producto.nombre)}</strong><small>${escaparHTML(producto.codigo)} · ${producto.stock} disponibles</small></span>
-                <b>${formatoBs(producto.precio)}</b>
-            </button>`).join('')
-        : '<p class="search-empty">No se encontraron productos.</p>';
-    resultados.classList.add('visible');
-}
-
-document.getElementById('busqueda-resultados').addEventListener('click', evento => {
-    const boton = evento.target.closest('[data-add-code]');
-    if (boton) agregarProductoEncontrado(boton.dataset.addCode);
-});
-
 function agregarProductoEncontrado(codigo) {
     const producto = inventario.find(item => item.codigo === codigo);
     if (producto) agregarAlCarrito(producto.codigo, producto.nombre, producto.precio, 'producto');
     document.getElementById('producto-busqueda').value = '';
+    delete document.getElementById('producto-busqueda').dataset.selectedId;
     document.getElementById('busqueda-resultados').classList.remove('visible');
+    document.getElementById('producto-busqueda').setAttribute('aria-expanded', 'false');
     barcodeInput.focus();
 }
 
@@ -265,6 +343,12 @@ function agregarServicio(id, nombre, precio) {
     agregarAlCarrito(id, nombre, valor, 'servicio');
     document.getElementById('adelanto-fields').hidden = !carrito.some(item => item.tipo === 'servicio');
 }
+
+const serviciosRapidos = [
+    { id: 'INSTALACION', nombre: 'Instalación Eléctrica', detalle: 'Instalación', precioId: 'precio-instalacion' },
+    { id: 'MANTENIMIENTO', nombre: 'Mantenimiento', detalle: 'Mantenimiento', precioId: 'precio-mantenimiento' },
+    { id: 'WIFI', nombre: 'WiFi Mensual', detalle: 'WiFi mensual', precioId: 'precio-wifi' }
+];
 
 function renderizarCarrito() {
     const tbody = document.getElementById('cart-body');
@@ -375,7 +459,15 @@ function finalizarVenta() {
         total
     });
 
-    const contacto = nombreIngresado ? guardarContactoRapido(nombreIngresado, whatsapp) : null;
+    const clienteSeleccionado = contactos.find(contacto => contacto.id === document.getElementById('cliente-nombre').dataset.selectedId);
+    let contacto = null;
+    if (nombreIngresado && clienteSeleccionado) {
+        clienteSeleccionado.nombre = nombreIngresado;
+        if (whatsapp) clienteSeleccionado.whatsapp = whatsapp;
+        contacto = clienteSeleccionado;
+    } else if (nombreIngresado) {
+        contacto = guardarContactoRapido(nombreIngresado, whatsapp);
+    }
     const saldoPendiente = total - montoPagado;
     if (saldoPendiente > 0) {
         crearCuentaPorCobrar({
@@ -402,6 +494,9 @@ function finalizarVenta() {
     renderizarInventario();
     document.getElementById('adelanto-fields').hidden = true;
     document.getElementById('cliente-nombre').value = '';
+    delete document.getElementById('cliente-nombre').dataset.selectedId;
+    document.getElementById('cliente-resultados').classList.remove('visible');
+    document.getElementById('cliente-nombre').setAttribute('aria-expanded', 'false');
     document.getElementById('cliente-whatsapp').value = '';
     document.getElementById('monto-efectivo').value = '';
     document.getElementById('monto-qr').value = '';
@@ -464,7 +559,6 @@ function actualizarCambio() {
 }
 
 function renderizarClientes() {
-    renderizarOpcionesClientes();
     const consulta = (document.getElementById('cliente-busqueda').value || '').trim().toLocaleLowerCase();
     const visibles = contactos.filter(contacto =>
         contacto.nombre.toLocaleLowerCase().includes(consulta) || String(contacto.whatsapp || '').includes(consulta)
@@ -479,12 +573,6 @@ function renderizarClientes() {
             <button class="icon-btn" aria-label="Imprimir estado de cuenta" data-statement-contact="${escaparHTML(contacto.id)}"><i class="fa-solid fa-print"></i></button></td></tr>`;
     }).join('');
     renderizarCuentasPorCobrar();
-}
-
-function renderizarOpcionesClientes() {
-    document.getElementById('clientes-opciones').innerHTML = contactos.map(contacto =>
-        `<option value="${escaparHTML(contacto.nombre)}">${escaparHTML(contacto.whatsapp || '')}</option>`
-    ).join('');
 }
 
 function crearCuentaPorCobrar({ contactoId, nombre, whatsapp, concepto, total, saldo, fechaVencimiento, contratoId, suscripcionId }) {
@@ -580,16 +668,13 @@ document.getElementById('accounts-body').addEventListener('click', evento => {
     else if (estado) imprimirEstadoCuenta(estado.dataset.statementContact);
 });
 
-function llenarSelectClientes(id, seleccionado, filtro) {
-    const select = document.getElementById(id);
-    const termino = String(filtro || '').trim().toLocaleLowerCase();
-    const disponibles = contactos.filter(contacto => !termino ||
-        `${contacto.nombre} ${contacto.whatsapp || ''}`.toLocaleLowerCase().includes(termino)
-    );
-    select.innerHTML = '<option value="">Selecciona un cliente...</option>' + disponibles.map(contacto =>
-        `<option value="${escaparHTML(contacto.id)}">${escaparHTML(contacto.nombre)}${contacto.whatsapp ? ` · ${escaparHTML(contacto.whatsapp)}` : ''}</option>`
-    ).join('');
-    if (seleccionado) select.value = seleccionado;
+function establecerSeleccion(inputId, resultsId, value, label) {
+    const input = document.getElementById(inputId);
+    input.value = label || '';
+    if (value) input.dataset.selectedId = value;
+    else delete input.dataset.selectedId;
+    input.setAttribute('aria-expanded', 'false');
+    document.getElementById(resultsId).classList.remove('visible');
 }
 
 function abrirModalContacto(destino) {
@@ -607,13 +692,11 @@ document.getElementById('contact-form').addEventListener('submit', evento => {
     contacto.notas = document.getElementById('contact-notes').value.trim();
     guardarDatos();
     cerrarModal('contact-modal');
-    renderizarOpcionesClientes();
     renderizarClientes();
     if (destinoClienteModal === 'subscription') {
-        document.getElementById('subscription-contact-search').value = '';
-        llenarSelectClientes('subscription-contact', contacto.id);
+        establecerSeleccion('subscription-contact', 'subscription-contact-results', contacto.id, contacto.nombre);
     } else if (destinoClienteModal === 'contract') {
-        llenarSelectClientes('contract-contact', contacto.id);
+        establecerSeleccion('contract-contact', 'contract-contact-results', contacto.id, contacto.nombre);
     }
     destinoClienteModal = '';
     notificar('Cliente guardado.');
@@ -697,15 +780,16 @@ function actualizarKpiWifi(notificarNuevos) {
 
 function abrirModalSuscripcion(contactoId) {
     document.getElementById('subscription-form').reset();
-    document.getElementById('subscription-contact-search').value = '';
-    llenarSelectClientes('subscription-contact', contactoId);
+    delete document.getElementById('subscription-contact').dataset.selectedId;
+    const contacto = contactos.find(item => item.id === contactoId);
+    establecerSeleccion('subscription-contact', 'subscription-contact-results', contacto ? contacto.id : '', contacto ? contacto.nombre : '');
     document.getElementById('subscription-due').value = fechaISOEnDias(30);
     document.getElementById('subscription-modal').showModal();
 }
 
 document.getElementById('subscription-form').addEventListener('submit', evento => {
     evento.preventDefault();
-    const contactoId = document.getElementById('subscription-contact').value;
+    const contactoId = document.getElementById('subscription-contact').dataset.selectedId;
     const contacto = contactos.find(item => item.id === contactoId);
     const cuotaMensual = Number(document.getElementById('subscription-fee').value);
     const fechaProximoPago = document.getElementById('subscription-due').value;
@@ -720,10 +804,6 @@ document.getElementById('subscription-form').addEventListener('submit', evento =
     cerrarModal('subscription-modal');
     renderizarWifi();
     notificar('Suscripción WiFi creada.');
-});
-
-document.getElementById('subscription-contact-search').addEventListener('input', evento => {
-    llenarSelectClientes('subscription-contact', '', evento.target.value);
 });
 
 function registrarCobroWifi(id) {
@@ -788,19 +868,18 @@ document.getElementById('wifi-body').addEventListener('click', evento => {
     else if (estado) imprimirEstadoCuenta(estado.dataset.wifiStatement);
 });
 
-function llenarSelectProductos() {
-    const select = document.getElementById('contract-product');
-    select.innerHTML = '<option value="">Selecciona un material...</option>' + inventario
-        .slice().sort((a, b) => a.nombre.localeCompare(b.nombre))
-        .map(producto => `<option value="${escaparHTML(producto.codigo)}">${escaparHTML(producto.nombre)} · ${formatoBs(producto.precio)} · stock ${producto.stock}</option>`)
-        .join('');
-}
-
 function abrirModalContrato(contactoId) {
     document.getElementById('contract-form').reset();
     materialesTemporales = [];
-    llenarSelectClientes('contract-contact', contactoId);
-    llenarSelectProductos();
+    ['contract-contact', 'contract-product', 'contract-type'].forEach(id => {
+        delete document.getElementById(id).dataset.selectedId;
+        delete document.getElementById(id).dataset.selectedValue;
+    });
+    const contacto = contactos.find(item => item.id === contactoId);
+    establecerSeleccion('contract-contact', 'contract-contact-results', contacto ? contacto.id : '', contacto ? contacto.nombre : '');
+    const tipoServicio = document.getElementById('contract-type');
+    tipoServicio.value = 'Instalación eléctrica';
+    tipoServicio.dataset.selectedValue = tipoServicio.value;
     document.getElementById('contract-labor').value = '0';
     document.getElementById('contract-advance').value = '0';
     renderizarMaterialesTemporales();
@@ -809,7 +888,8 @@ function abrirModalContrato(contactoId) {
 }
 
 function agregarMaterialContrato() {
-    const codigo = document.getElementById('contract-product').value;
+    const inputProducto = document.getElementById('contract-product');
+    const codigo = inputProducto.dataset.selectedId;
     const cantidad = Number(document.getElementById('contract-quantity').value);
     const producto = inventario.find(item => item.codigo === codigo);
     if (!producto || !Number.isInteger(cantidad) || cantidad < 1) return notificar('Selecciona un producto y una cantidad válida.', 'error');
@@ -819,6 +899,8 @@ function agregarMaterialContrato() {
         codigo: producto.codigo, nombre: producto.nombre, precio: Number(producto.precio),
         precioCompra: producto.precioCompra == null ? null : Number(producto.precioCompra), cantidad
     });
+    inputProducto.value = '';
+    delete inputProducto.dataset.selectedId;
     document.getElementById('contract-quantity').value = '1';
     renderizarMaterialesTemporales();
     actualizarTotalesContrato();
@@ -858,19 +940,21 @@ document.getElementById('contract-advance').addEventListener('input', actualizar
 
 document.getElementById('contract-form').addEventListener('submit', evento => {
     evento.preventDefault();
-    const contacto = contactos.find(item => item.id === document.getElementById('contract-contact').value);
+    const contacto = contactos.find(item => item.id === document.getElementById('contract-contact').dataset.selectedId);
     const titulo = document.getElementById('contract-title').value.trim();
+    const tipoServicio = document.getElementById('contract-type').dataset.selectedValue;
     const manoObra = Number(document.getElementById('contract-labor').value);
     const adelanto = Number(document.getElementById('contract-advance').value);
     const total = calcularTotalContrato();
-    if (!contacto || !titulo || !Number.isFinite(manoObra) || manoObra < 0 ||
+    if (!contacto || !tipoServicio) return notificar('Selecciona un cliente y un tipo de servicio de la lista.', 'error');
+    if (!titulo || !Number.isFinite(manoObra) || manoObra < 0 ||
         !Number.isFinite(adelanto) || adelanto < 0 || adelanto > total || total <= 0) {
         return notificar('Revisa el cliente, los costos y el adelanto; este no puede superar el total.', 'error');
     }
 
     const contrato = {
         id: nuevoId('srv'), contactoId: contacto.id,
-        tipo: document.getElementById('contract-type').value, titulo,
+        tipo: tipoServicio, titulo,
         materiales: materialesTemporales.map(item => ({ ...item })),
         manoObra, total, adelanto, saldo: Number((total - adelanto).toFixed(2)),
         estado: 'Cotizada', fecha: new Date().toISOString(), materialesDescontados: false
@@ -1129,7 +1213,6 @@ function renderizarReportes() {
 }
 
 document.getElementById('inventario-busqueda').addEventListener('input', renderizarInventario);
-document.getElementById('producto-busqueda').addEventListener('input', buscarProductos);
 document.getElementById('monto-pago-servicio').addEventListener('input', actualizarSaldoPendiente);
 document.getElementById('cash-received').addEventListener('input', actualizarCambio);
 document.getElementById('cliente-busqueda').addEventListener('input', renderizarClientes);
@@ -1141,17 +1224,99 @@ document.getElementById('cliente-nombre').addEventListener('change', evento => {
 });
 document.getElementById('wifi-busqueda').addEventListener('input', renderizarWifi);
 document.getElementById('servicio-busqueda').addEventListener('input', renderizarContratos);
-document.getElementById('producto-busqueda').addEventListener('keydown', evento => {
-    if (evento.key === 'Enter') {
-        evento.preventDefault();
-        const coincidencia = inventario.find(producto => producto.codigo === evento.target.value.trim());
-        if (coincidencia) agregarProductoEncontrado(coincidencia.codigo);
-    }
-});
 document.getElementById('label-type').addEventListener('change', evento => {
     document.getElementById('label-type-help').textContent = evento.target.value === 'barcode'
         ? 'Código de barras Code 128: ideal para lectores de caja.'
         : 'Código QR con el identificador que lee el POS.';
+});
+
+function opcionesContactos() {
+    return contactos.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(contacto => {
+        const saldo = cuentasPorCobrar.filter(cuenta => cuenta.contactoId === contacto.id)
+            .reduce((suma, cuenta) => suma + Number(cuenta.saldo || 0), 0);
+        const detalle = [contacto.whatsapp ? `WhatsApp ${contacto.whatsapp}` : '', saldo > 0 ? `Saldo ${formatoBs(saldo)}` : 'Cliente registrado']
+            .filter(Boolean).join(' · ');
+        return { valor: contacto.id, nombre: contacto.nombre, detalle, busqueda: `${contacto.nombre} ${contacto.whatsapp || ''}` };
+    });
+}
+
+crearBuscadorSeleccion({
+    inputId: 'cliente-nombre',
+    resultsId: 'cliente-resultados',
+    opciones: opcionesContactos,
+    onInput: () => { document.getElementById('cliente-whatsapp').value = ''; },
+    onSelect: opcion => {
+        const contacto = contactos.find(item => item.id === opcion.valor);
+        if (contacto) document.getElementById('cliente-whatsapp').value = contacto.whatsapp || '';
+    }
+});
+
+crearBuscadorSeleccion({
+    inputId: 'producto-busqueda',
+    resultsId: 'busqueda-resultados',
+    opciones: () => inventario.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(producto => ({
+        valor: producto.codigo,
+        nombre: producto.nombre,
+        detalle: `${producto.codigo} · ${producto.stock} disponibles`,
+        extra: formatoBs(producto.precio),
+        busqueda: `${producto.nombre} ${producto.codigo}`
+    })),
+    onSelect: producto => agregarProductoEncontrado(producto.valor),
+    onEnterWithoutSelection: consulta => {
+        const producto = inventario.find(item => item.codigo.toLocaleLowerCase() === consulta.toLocaleLowerCase());
+        if (!producto) return false;
+        agregarProductoEncontrado(producto.codigo);
+        return true;
+    },
+    clearOnSelect: true
+});
+
+crearBuscadorSeleccion({
+    inputId: 'servicio-rapido-busqueda',
+    resultsId: 'servicio-rapido-resultados',
+    opciones: () => serviciosRapidos.map(servicio => ({
+        valor: servicio.id,
+        nombre: servicio.nombre,
+        detalle: servicio.detalle,
+        extra: formatoBs(document.getElementById(servicio.precioId).value),
+        busqueda: `${servicio.nombre} ${servicio.detalle}`
+    })),
+    onSelect: opcion => {
+        const servicio = serviciosRapidos.find(item => item.id === opcion.valor);
+        if (servicio) agregarServicio(servicio.id, servicio.nombre, document.getElementById(servicio.precioId).value);
+    },
+    clearOnSelect: true
+});
+
+crearBuscadorSeleccion({
+    inputId: 'subscription-contact',
+    resultsId: 'subscription-contact-results',
+    opciones: opcionesContactos
+});
+
+crearBuscadorSeleccion({
+    inputId: 'contract-contact',
+    resultsId: 'contract-contact-results',
+    opciones: opcionesContactos
+});
+
+crearBuscadorSeleccion({
+    inputId: 'contract-type',
+    resultsId: 'contract-type-results',
+    opciones: () => ['Instalación eléctrica', 'Conexiones eléctricas', 'Sistema de cámaras', 'Mantenimiento', 'Otro']
+        .map(tipo => ({ valorSeleccionado: tipo, nombre: tipo, detalle: 'Tipo de servicio' }))
+});
+
+crearBuscadorSeleccion({
+    inputId: 'contract-product',
+    resultsId: 'contract-product-results',
+    opciones: () => inventario.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(producto => ({
+        valor: producto.codigo,
+        nombre: producto.nombre,
+        detalle: `${producto.codigo} · stock ${producto.stock}`,
+        extra: formatoBs(producto.precio),
+        busqueda: `${producto.nombre} ${producto.codigo}`
+    }))
 });
 
 document.querySelectorAll('.nav-btn').forEach(boton => boton.addEventListener('click', () => cambiarVista(boton.dataset.view, boton)));
@@ -1162,7 +1327,6 @@ document.addEventListener('keydown', evento => {
     }
 });
 document.getElementById('current-date').textContent = new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-renderizarOpcionesClientes();
 document.getElementById('kpi-products').textContent = inventario.length;
 document.getElementById('kpi-low-stock').textContent = inventario.filter(producto => producto.stock <= (Number(producto.stockMinimo) || 0)).length;
 if (datos.requiresSave) guardarDatos();

@@ -87,6 +87,10 @@ button { cursor: pointer; }
 .field-label span { color: #adb5c2; font-size: 8px; letter-spacing: .7px; }
 input, select { min-width: 0; }
 .customer-card > input, .customer-card > select, .modal-content > input, .modal-content > select, .code-field input, .form-grid input, .label-form-input { width: 100%; height: 38px; padding: 0 11px; border: 1px solid #e6eaf0; border-radius: 8px; outline: 0; background: #fff; color: var(--ink); font-size: 11px; transition: border-color .15s, box-shadow .15s; }
+.autocomplete-field { position: relative; min-width: 0; }
+.autocomplete-field > input { width: 100%; height: 38px; padding: 0 11px; border: 1px solid #e6eaf0; border-radius: 8px; outline: 0; background: #fff; color: var(--ink); font-size: 11px; transition: border-color .15s, box-shadow .15s; }
+.customer-card .autocomplete-field, .select-with-action .autocomplete-field, .material-picker .autocomplete-field { width: 100%; }
+.select-with-action .autocomplete-field, .material-picker .autocomplete-field { flex: 1; }
 input::placeholder { color: #b0b8c5; }
 input:focus, select:focus { border-color: #9199f8 !important; box-shadow: 0 0 0 3px #626df015; }
 .split-payment { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 9px; }
@@ -107,10 +111,14 @@ input:focus, select:focus { border-color: #9199f8 !important; box-shadow: 0 0 0 
 .mensaje.error { color: var(--red); }
 .search-wrap { position: relative; display: flex; align-items: center; gap: 8px; height: 38px; margin-top: 8px; padding: 0 10px; border: 1px solid #e9edf2; border-radius: 8px; color: #a1aaba; }
 .search-wrap > input { flex: 1; width: 100%; border: 0; outline: 0; color: var(--ink); font-size: 10px; }
+.search-wrap > .autocomplete-field { flex: 1; }
+.search-wrap > .autocomplete-field > input { height: 36px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 10px; }
 .search-results { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; display: none; max-height: 270px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 12px 32px #26334b20; }
 .search-results.visible { display: block; }
 .search-result { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid #f0f2f6; background: white; text-align: left; }
 .search-result:hover { background: #f8f9ff; }
+.search-result.active { background: #f0f2ff; }
+.search-result:focus-visible { outline: 2px solid #7d86f5; outline-offset: -2px; }
 .search-result strong, .search-result small { display: block; }
 .search-result strong { color: var(--ink); font-size: 11px; }
 .search-result small { margin-top: 3px; color: #96a0b0; font-size: 9px; }
@@ -223,6 +231,7 @@ td { padding: 11px 9px; border-bottom: 1px solid #f0f2f5; color: #5d687b; font-s
 .select-with-action, .material-picker { display: flex; align-items: center; gap: 7px; }
 .select-with-action select, .material-picker select { flex: 1; min-width: 0; height: 38px; padding: 0 9px; border: 1px solid #e6eaf0; border-radius: 8px; background: white; color: var(--ink); font-size: 10px; }
 .material-picker input { width: 68px; height: 38px; padding: 0 7px; border: 1px solid #e6eaf0; border-radius: 8px; outline: 0; text-align: center; }
+.material-picker .autocomplete-field > input { width: 100%; height: 38px; padding: 0 11px; text-align: left; }
 .contract-items { display: grid; gap: 6px; max-height: 150px; overflow-y: auto; margin: 8px 0 12px; }
 .contract-item { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #edf0f4; border-radius: 8px; }
 .contract-item > span { flex: 1; min-width: 0; }

@@ -53,8 +53,10 @@
                     <section class="card customer-card">
                         <div class="section-heading"><span class="heading-icon"><i class="fa-solid fa-user"></i></span><div><h2>Datos de la venta</h2><p>Cliente y forma de pago</p></div></div>
                         <label class="field-label" for="cliente-nombre">Cliente <span>OPCIONAL</span></label>
-                        <input type="text" id="cliente-nombre" list="clientes-opciones" placeholder="Nombre del cliente">
-                        <datalist id="clientes-opciones"></datalist>
+                        <div class="autocomplete-field">
+                            <input type="search" id="cliente-nombre" placeholder="Buscar cliente por nombre o WhatsApp" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cliente-resultados">
+                            <div id="cliente-resultados" class="search-results" role="listbox"></div>
+                        </div>
                         <label class="field-label" for="cliente-whatsapp">WhatsApp</label>
                         <input type="tel" id="cliente-whatsapp" placeholder="Ej. 59177777777">
                         <label class="field-label" for="metodo-pago">Método de pago</label>
@@ -81,6 +83,7 @@
 
                     <section class="card services-card">
                         <div class="section-heading compact"><span class="heading-icon service-icon"><i class="fa-solid fa-screwdriver-wrench"></i></span><div><h2>Servicios rápidos</h2><p>Precio editable antes de agregar</p></div></div>
+                        <div class="search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="servicio-rapido-busqueda" placeholder="Buscar servicio para agregar" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="servicio-rapido-resultados"><div id="servicio-rapido-resultados" class="search-results" role="listbox"></div></div>
                         <div class="services-list">
                             <div class="service-item"><span><i class="fa-solid fa-plug"></i> Instalación</span><label>Bs. <input type="number" id="precio-instalacion" value="250" min="0.01" step="0.01"></label><button aria-label="Agregar instalación" onclick="agregarServicio('INSTALACION','Instalación Eléctrica',document.getElementById('precio-instalacion').value)"><i class="fa-solid fa-plus"></i></button></div>
                             <div class="service-item"><span><i class="fa-solid fa-screwdriver-wrench"></i> Mantenimiento</span><label>Bs. <input type="number" id="precio-mantenimiento" value="150" min="0.01" step="0.01"></label><button aria-label="Agregar mantenimiento" onclick="agregarServicio('MANTENIMIENTO','Mantenimiento',document.getElementById('precio-mantenimiento').value)"><i class="fa-solid fa-plus"></i></button></div>
@@ -184,8 +187,10 @@
     <dialog id="subscription-modal" class="modal">
         <form id="subscription-form" class="modal-content">
             <div class="modal-header"><div><p class="eyebrow">SERVICIO RECURRENTE</p><h2>Nueva suscripción WiFi</h2></div><button type="button" class="icon-btn" onclick="cerrarModal('subscription-modal')" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
-            <label class="field-label" for="subscription-contact-search">Buscar cliente</label><input id="subscription-contact-search" type="search" placeholder="Escribe nombre o WhatsApp">
-            <label class="field-label" for="subscription-contact">Vincular cliente</label><div class="select-with-action"><select id="subscription-contact" required></select><button type="button" class="btn-secondary small" onclick="abrirModalContacto('subscription')"><i class="fa-solid fa-user-plus"></i> Nuevo</button></div>
+            <label class="field-label" for="subscription-contact">Buscar y vincular cliente</label><div class="select-with-action"><div class="autocomplete-field">
+                <input id="subscription-contact" type="search" required placeholder="Nombre o WhatsApp" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="subscription-contact-results">
+                <div id="subscription-contact-results" class="search-results" role="listbox"></div>
+            </div><button type="button" class="btn-secondary small" onclick="abrirModalContacto('subscription')"><i class="fa-solid fa-user-plus"></i> Nuevo</button></div>
             <label class="field-label" for="subscription-fee">Cuota mensual (Bs.)</label><input id="subscription-fee" type="number" required min="0.01" step="0.01" value="100">
             <label class="field-label" for="subscription-due">Próximo vencimiento</label><input id="subscription-due" type="date" required>
             <p class="form-hint">El sistema genera la cuenta al vencer y marca “Cortar servicio” cuando lleva un mes completo vencida.</p>
@@ -196,9 +201,18 @@
     <dialog id="contract-modal" class="modal contract-modal">
         <form id="contract-form" class="modal-content">
             <div class="modal-header"><div><p class="eyebrow">NUEVO PROYECTO</p><h2>Cotizar servicio</h2></div><button type="button" class="icon-btn" onclick="cerrarModal('contract-modal')" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
-            <label class="field-label" for="contract-contact">Cliente</label><div class="select-with-action"><select id="contract-contact" required></select><button type="button" class="btn-secondary small" onclick="abrirModalContacto('contract')"><i class="fa-solid fa-user-plus"></i> Nuevo</button></div>
-            <div class="form-grid"><div><label class="field-label" for="contract-type">Tipo de servicio</label><select id="contract-type"><option>Instalación eléctrica</option><option>Conexiones eléctricas</option><option>Sistema de cámaras</option><option>Mantenimiento</option><option>Otro</option></select></div><div><label class="field-label" for="contract-title">Nombre del proyecto</label><input id="contract-title" required maxlength="120" placeholder="Ej. Instalación de cámaras"></div></div>
-            <label class="field-label">Materiales / productos</label><div class="material-picker"><select id="contract-product"></select><input id="contract-quantity" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button type="button" class="btn-secondary small" onclick="agregarMaterialContrato()"><i class="fa-solid fa-plus"></i> Añadir</button></div>
+            <label class="field-label" for="contract-contact">Cliente</label><div class="select-with-action"><div class="autocomplete-field">
+                <input id="contract-contact" type="search" required placeholder="Buscar por nombre o WhatsApp" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="contract-contact-results">
+                <div id="contract-contact-results" class="search-results" role="listbox"></div>
+            </div><button type="button" class="btn-secondary small" onclick="abrirModalContacto('contract')"><i class="fa-solid fa-user-plus"></i> Nuevo</button></div>
+            <div class="form-grid"><div><label class="field-label" for="contract-type">Tipo de servicio</label><div class="autocomplete-field">
+                <input id="contract-type" type="search" required placeholder="Buscar tipo de servicio" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="contract-type-results">
+                <div id="contract-type-results" class="search-results" role="listbox"></div>
+            </div></div><div><label class="field-label" for="contract-title">Nombre del proyecto</label><input id="contract-title" required maxlength="120" placeholder="Ej. Instalación de cámaras"></div></div>
+            <label class="field-label" for="contract-product">Materiales / productos</label><div class="material-picker"><div class="autocomplete-field">
+                <input id="contract-product" type="search" placeholder="Buscar producto o código" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="contract-product-results">
+                <div id="contract-product-results" class="search-results" role="listbox"></div>
+            </div><input id="contract-quantity" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button type="button" class="btn-secondary small" onclick="agregarMaterialContrato()"><i class="fa-solid fa-plus"></i> Añadir</button></div>
             <div id="contract-items" class="contract-items"><p class="muted">Aún no agregas materiales.</p></div>
             <div class="form-grid"><div><label class="field-label" for="contract-labor">Mano de obra (Bs.)</label><input id="contract-labor" type="number" min="0" step="0.01" value="0"></div><div><label class="field-label" for="contract-advance">Adelanto recibido (Bs.)</label><input id="contract-advance" type="number" min="0" step="0.01" value="0"></div></div>
             <div class="quote-totals"><span>Total cotizado <strong>Bs. <span id="contract-total">0.00</span></strong></span><span>Saldo por cobrar <strong>Bs. <span id="contract-balance">0.00</span></strong></span></div>
